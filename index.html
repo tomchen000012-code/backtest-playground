@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="color-scheme" content="light">
+<title>量化策略回测实验室 · 虚构行情</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#142842;--quiet:#556b82;--line:#dce4ee;--accent:#116960;--pale:#eaf6f3}
+body{margin:0;background:#f2f5f9;color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+button,select,input{font:inherit;color:inherit;cursor:pointer}
+button,select{border:1px solid var(--line);background:white;border-radius:9px;padding:8px 13px;font-weight:550}
+button:hover,select:hover{border-color:#689591;background:#eef8f6}
+:focus-visible{outline:3px solid #fcad40;outline-offset:2px}
+button[aria-pressed=true]{background:var(--accent);color:#fff;border-color:transparent}
+h1,h2,p{margin:0}h1{font-size:clamp(21px,2.2vw,29px);letter-spacing:.015em;line-height:1.3}
+h2{font-size:17px;line-height:1.45}
+main{max-width:1320px;margin:auto;padding:24px 3% 32px}
+.row,.spread,.brand,.tag{display:flex;align-items:center;gap:10px}
+.spread{justify-content:space-between}.row,.spread{flex-wrap:wrap}
+.brand{gap:14px}.brand svg{width:48px;height:48px}
+.kicker{font-size:10px;letter-spacing:.23em;font-weight:750;color:var(--accent);margin-bottom:3px}
+.tag{color:#905413;background:#fff4db;border:1px solid #f2dcb3;padding:6px 12px;border-radius:20px;font-size:13px;font-weight:600;gap:7px}
+.tag:before{content:"";width:7px;height:7px;border-radius:50%;background:#c1791a}
+header{padding-bottom:22px}.deck{display:grid;grid-template-columns:265px minmax(0,1fr);gap:16px}
+.card{border-radius:17px;background:white;border:1px solid var(--line);box-shadow:0 3px 6px #13294704;min-width:0}
+aside{padding:20px;display:flex;flex-direction:column;gap:16px}
+.link,td button{padding:3px;border:0;color:var(--accent);background:transparent;font-size:13px}
+label,.label{font-weight:600;font-size:13px}
+select{width:100%;margin-top:6px;padding:9px 11px;font-weight:500}
+#rules{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:7px}
+#rules button{font-size:13px;padding:8px 4px}
+#rules button:last-child{grid-column:1/-1}
+#explain{font-size:12px;color:var(--quiet);line-height:1.65;margin-top:8px;min-height:40px}
+.knob output{font-size:14px;font-weight:700;color:var(--accent)}
+input[type=range]{display:block;width:100%;accent-color:var(--accent);height:17px;margin:8px 0 0}
+.knob:has(:disabled){opacity:.56}
+.note{font-size:12px;color:var(--quiet)}
+aside .note{margin-top:auto;border-top:1px solid var(--line);padding-top:12px}
+.output{display:flex;flex-direction:column;min-width:0;gap:14px}
+#metrics{display:grid;grid-template-columns:repeat(4,1fr);padding:18px 0}
+.metric{padding:0 clamp(10px,1.5vw,26px);border-right:1px solid var(--line);min-width:0}
+.metric:last-child{border:0}.metric p{font-size:13px;color:var(--quiet)}
+.metric b{display:block;font-weight:670;font-size:clamp(21px,2vw,30px);line-height:1.6;letter-spacing:-.02em}
+.pos{color:#107361}.neg{color:#b34735}
+.plot{background:linear-gradient(125deg,#122b46,#10223a);color:#f1f7ff;border-radius:17px;flex:1;display:flex;flex-direction:column;padding:20px 23px 15px;min-width:0}
+.plot h2{font-size:18px}
+.tabs{display:flex;gap:2px;border-radius:10px;padding:3px;border:1px solid #3e556d}
+.tabs button{border:0;background:transparent;color:#bcd0e6;padding:5px 13px;font-size:13px;border-radius:7px}
+.tabs button[aria-pressed=true],.tabs button:hover{background:#304965;color:white}
+#legend{margin:13px 0 5px;gap:18px;color:#cbdaea;font-size:12px}
+#legend span:before{content:"";display:inline-block;width:18px;height:3px;vertical-align:middle;border-radius:4px;background:#58e3c7;margin-right:7px}
+#legend span+span:before{background:repeating-linear-gradient(90deg,#fbc06c 0 5px,transparent 5px 8px)}
+#plot{display:block;width:100%;height:clamp(215px,20vw,285px);overflow:visible;cursor:crosshair;flex:1;touch-action:pan-y}
+#readout{font-size:13px;color:#e2edf9;gap:6px 18px;min-height:23px}
+#readout strong{color:#74edd5;font-size:14px}#readout .bench{color:#ffd295}
+#day{accent-color:#72e5d0;margin:7px 0 0}
+.plotFoot{margin-top:9px;font-size:12px;color:#bdd2e6}
+section.card{margin-top:16px;padding:19px 21px}
+.summary{font-size:13px;color:var(--quiet);margin-top:8px}
+.scroll{overflow:auto;margin:12px -4px 0}
+table{width:100%;border-collapse:collapse;font-size:13px;text-align:right;white-space:nowrap}
+th,td{padding:10px 13px;border-bottom:1px solid #e6edf4}
+th{font-weight:500;color:var(--quiet);background:#f4f7fa;position:sticky;top:0;z-index:1}
+th:first-child,td:first-child{text-align:left}tr:last-child td{border-bottom:0}
+tr.selected{background:var(--pale)}
+td button{text-decoration:underline;text-underline-offset:3px}
+#orders{max-height:310px}#ledger th,#ledger td{padding:10px}
+footer{font-size:12px;line-height:1.8;color:var(--quiet);padding-top:16px}
+dialog{max-width:min(530px,92vw);border:0;border-radius:18px;padding:22px;color:var(--ink);line-height:1.75}
+dialog::backdrop{background:#0b1d36a8}dialog p{margin-top:12px}
+@media(max-width:1000px){.deck{grid-template-columns:225px minmax(0,1fr);gap:12px}aside{padding:15px;gap:14px}.plot{padding:16px}main{padding:20px 2%}#metrics{grid-template-columns:1fr 1fr;row-gap:14px;padding:14px 0}.metric:nth-child(2){border:0}.metric{padding:0 16px}}
+@media(max-width:760px){main{padding:16px 12px}.deck{grid-template-columns:1fr}header{padding-bottom:14px}.brand svg{width:40px;height:40px}.kicker{font-size:9px}.tag{padding:4px 10px;font-size:12px}header button{font-size:12px;padding:6px 10px}header .row{width:100%;justify-content:space-between}aside{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}aside>div:nth-child(-n+4),aside .note{grid-column:1/-1}#rules{grid-template-columns:repeat(3,1fr)}#rules button:last-child{grid-column:auto}#explain{min-height:0}.plot{padding:14px}#plot{height:235px;flex:none}.plot h2{font-size:16px}#legend{gap:11px}.tabs button{padding:5px 9px}#readout{font-size:12px;column-gap:10px}section.card{padding:15px}.summary{line-height:1.7}th,td{padding:9px}.metric{padding:0 12px}.metric .note{font-size:11px}}
+</style>
+</head>
+<body>
+<main>
+<header class="spread">
+  <div class="brand">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#122a46"/><g stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M10 33L19 22L25 27L38 14" stroke="#6ee4c6" stroke-width="3.5"/><path d="M31 14H38V21" stroke="#6ee4c6" stroke-width="3"/><path d="M10 38H38" stroke="#7e96ac" stroke-width="1.6"/></g><circle cx="13" cy="13" r="3.2" fill="#ffc567"/></svg>
+    <div><div class="kicker">BACKTEST PLAYGROUND</div><h1>量化策略回测实验室</h1></div>
+  </div>
+  <div class="row"><span class="tag">虚构行情 · 教学演示</span><button id="about">回测说明</button></div>
+</header>
+<div class="deck">
+  <aside class="card">
+    <div class="spread"><h2>实验设置</h2><button id="reset" class="link">恢复默认</button></div>
+    <div><label for="scene">行情场景</label>
+      <select id="scene"><option value="wave">区间震荡</option><option value="rise">波动上行</option><option value="dip">下探回升</option></select>
+    </div>
+    <div><span class="label">教学规则</span><div id="rules" role="group" aria-label="教学规则">
+      <button id="mean">均线开关</button><button id="cycle">定期轮换</button><button id="hold">买入持有</button>
+    </div><p id="explain"></p></div>
+    <div class="knob"><div class="spread"><label for="period">规则周期</label><output for="period" id="periodOut"></output></div><input type="range" min="2" max="40" id="period" value="12"></div>
+    <div class="knob"><div class="spread"><label for="fee">单边手续费</label><output for="fee" id="feeOut"></output></div><input type="range" min="0" max="100" id="fee" value="6"></div>
+    <div class="knob"><div class="spread"><label for="slip">单边滑点</label><output for="slip" id="slipOut"></output></div><input type="range" min="0" max="100" id="slip" value="4"></div>
+    <p class="note">1 基点 = 0.01%<br>初始资金 10,000 模拟币 · 共 144 日<br>更改设置后自动重算所有规则。</p>
+  </aside>
+  <div class="output">
+    <div id="metrics" class="card" aria-live="polite"></div>
+    <div class="plot">
+      <div class="spread"><h2 id="chartTitle">累计收益曲线</h2><div class="tabs" role="group" aria-label="图表指标"><button id="gains">收益</button><button id="drawdown">回撤</button></div></div>
+      <div class="row" id="legend"></div>
+      <svg id="plot" role="img" aria-label="虚构行情下的模拟回测曲线"></svg>
+      <div id="readout" class="row"></div>
+      <input type="range" min="1" max="144" id="day" value="144" aria-label="查看模拟日">
+      <div class="plotFoot">在图中移动指针或拖动滑块，逐日查看结果。</div>
+    </div>
+  </div>
+</div>
+<section class="card">
+  <div class="spread"><h2>同一行情下的三种规则</h2><span class="note">点击规则名称切换图表与明细</span></div>
+  <div class="scroll"><table id="comparison"></table></div>
+  <p class="summary" id="insight"></p>
+</section>
+<section class="card">
+  <div class="spread"><h2 id="ledgerTitle">模拟成交明细</h2><button id="download">导出明细 CSV ↓</button></div>
+  <p class="summary">首日前表示按预设日程开仓。成交价已计入滑点，手续费另计。金额以模拟币显示。</p>
+  <div id="orders" class="scroll" tabindex="0" aria-label="可滚动的模拟成交明细"><table id="ledger"></table></div>
+</section>
+<footer>所有价格均来自内置数学曲线。示例未接入真实市场或交易账户，结果仅供理解计算过程，不代表实际表现或未来收益。<br>支持离线使用，导出的表格含“虚构示例”标记。</footer>
+<dialog id="help" aria-labelledby="helpTitle">
+  <div class="spread"><h2 id="helpTitle">如何读这份回测</h2><button id="close">关闭</button></div>
+  <p><b>行情</b>　144 个模拟交易日由数学函数生成，只有开盘价和收盘价。相同场景可以重复计算。</p>
+  <p><b>时点</b>　均线用截至当天收盘的价格判断，最快在下一日开盘模拟成交。定期轮换和买入持有都从第一日开盘开始。只有目标持仓变化才交易。</p>
+  <p><b>资金</b>　可买小数份额，满仓或空仓，无杠杆。买入价上浮、卖出价下浮，手续费按每次模拟成交额收取。滑点金额已反映在成交价里，不再扣第二次。</p>
+  <p><b>收益与回撤</b>　每日收盘按现金加持有份额市值计算。累计收益相对初始资金，回撤相对截至当日的最高资金值，含初始资金。最大回撤取全程最负值。图表从第 1 日收盘开始。</p>
+  <p><b>边界</b>　最后一天按收盘估值，不强制卖出。不考虑分红、税费、现金利息、停牌、整手限制及流动性。教学规则与参数只用于演示。</p>
+</dialog>
+<noscript>请在支持 JavaScript 的浏览器中打开本文件。</noscript>
+</main>
+<script>
+// 纯数学曲线，不依赖行情、日历、账户或系统时间。
+(function () {
+  "use strict";
+  const initial = 10000;
+  const scenes = ["wave", "rise", "dip"];
+  const rules = ["mean", "cycle", "hold"];
+
+  function generate(scene) {
+    if (!scenes.includes(scene)) throw new RangeError("未知场景");
+    const cents = x => Math.round(100 * x) / 100;
+    const bars = [];
+    // 每个场景都有相同的细小扰动。开盘只参考上一期收盘和当期数学扰动。
+    for (let i = 0; i < 144; i++) {
+      const x = i / 143;
+      const wave = 6.2 * Math.sin(6 * Math.PI * x) + 2.6 * Math.sin(15 * Math.PI * x);
+      const noise = 0.92 * Math.sin(i * 1.71) + 0.68 * Math.sin(i * 2.19);
+      const level = scene === "rise" ? 100 + 35 * x + 0.58 * wave
+        : scene === "dip" ? 100 + 8 * x + 0.7 * wave - 31 * Math.exp(-(((x - 0.47) / 0.16) ** 2))
+        : 100 + 4 * x + wave;
+      const open = i === 0 ? 100 : cents(bars[i-1].close + 0.53 * Math.sin(i * 1.26));
+      bars.push({open, close: cents(level + noise)});
+    }
+    return bars;
+  }
+
+  // day 从 1 开始，0 表示首日前已作决定。金额在显示时才舍入。
+  function run(bars, {rule, period, fee, slip}) {
+    if (!Array.isArray(bars) || !bars.length || !rules.includes(rule) ||
+        !Number.isInteger(period) || period < 2 || period > 40 ||
+        ![fee, slip].every(n => Number.isFinite(n) && n >= 0 && n <= 100)) {
+      throw new RangeError("请检查样本、规则、周期和成本");
+    }
+    const curve = [], trades = [];
+    const rate = fee / 10000, spread = slip / 10000;
+    let cash = initial, units = 0, peak = initial, maxDD = 0, cost = 0;
+    let want = rule !== "mean";
+    for (let i = 0; i < bars.length; i++) {
+      const {open, close} = bars[i];
+      if (![open, close].every(n => Number.isFinite(n) && n > 0)) {
+        throw new RangeError("开盘价和收盘价必须为正数");
+      }
+      const day = i + 1;
+      // 先按已有决定在开盘模拟成交，再用本日收盘更新估值和下一日决定。
+      if (want !== (units > 0)) {
+        const price = open * (1 + (want ? spread : -spread));
+        const quantity = want ? cash / (price * (1 + rate)) : units;
+        const gross = quantity * price;
+        const charge = gross * rate;
+        const impact = quantity * Math.abs(price - open);
+        cash = want ? 0 : gross - charge;
+        units = want ? quantity : 0;
+        cost += charge + impact;
+        trades.push({day, signal: i, side: want ? "buy" : "sell", price,
+                     units: quantity, fee: charge, slip: impact});
+      }
+      const value = cash + units * close;
+      peak = Math.max(peak, value);
+      const dd = value / peak - 1;
+      maxDD = Math.min(maxDD, dd);
+      curve.push({day, value, dd, cash, units});
+
+      if (rule === "cycle") want = Math.floor(day / period) % 2 === 0;
+      if (rule === "mean" && day >= period) {
+        let sum = 0;
+        for (let j = day - period; j < day; j++) sum += bars[j].close;
+        // 用价格精度的远小量消除相同小数累加时的浮点舍入误差。
+        want = close - sum / period > 1e-10;
+      }
+    }
+    const gain = curve[curve.length-1].value / initial - 1;
+    return {curve, trades, gain, maxDD, cost};
+  }
+  const model = Object.freeze({initial, generate, run});
+  if (typeof module === "object" && module.exports) module.exports = model;
+  else globalThis.Playground = model;
+})();
+
+</script>
+<script>
+(() => {
+  "use strict";
+  const {run, generate, initial} = globalThis.Playground;
+  const el = id => document.getElementById(id);
+  const labels = {mean:"均线开关", cycle:"定期轮换", hold:"买入持有"};
+  const scenes = {wave:"区间震荡", rise:"波动上行", dip:"下探回升"};
+  const keys = Object.keys(labels);
+  const money = n => n.toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2});
+  const pct = n => (n >= 0.00005 ? "+" : "") + (Math.abs(n) < 0.00005 ? 0 : n*100).toFixed(2) + "%";
+  const trend = n => n > 0 ? "pos" : n < 0 ? "neg" : "";
+  const metric = (title, value, note, color="") =>
+    '<div class="metric"><p>'+title+'</p><b class="'+color+'">'+value+'</b><div class="note">'+note+'</div></div>';
+  const press = (id, active) => el(id).setAttribute("aria-pressed", String(active));
+  const line = (values, header=false, active=false) => {
+    const tag = header ? "th" : "td";
+    return '<tr'+(active ? ' class="selected"' : '')+'>'+values.map(v=>'<'+tag+'>'+v+'</'+tag+'>').join("")+'</tr>';
+  };
+  const table = (head, rows) => '<thead>'+line(head,true)+'</thead><tbody>'+rows.join("")+'</tbody>';
+  let rule="mean", mode="gains", reports, free, bars, config, exportRows, geometry;
+  const plot = el("plot");
+  const green="#62e6cc", gold="#ffc472";
+
+  // 纵轴用相同刻度显示当前规则和基准。选择持有本身时只画一条线。
+  function chart() {
+    const values = key => reports[key].curve.map(p => mode==="gains" ? p.value/initial-1 : p.dd);
+    const first = values(rule), second = values("hold");
+    const lo = Math.min(0,...first,...second), hi = Math.max(0,...first,...second);
+    const step = [0.01,0.02,0.025,0.05,0.1,0.2,0.25,0.5,1].find(k => (hi-lo)/k<=5) || 1;
+    const bottom = Math.floor(lo/step), top = Math.max(bottom+1,Math.ceil(hi/step));
+    const width = plot.clientWidth || 760, height = plot.clientHeight || 255;
+    const left=49, right=width-14, base=height-28;
+    const x=i => left+(right-left)*i/(first.length-1);
+    const y=v => base-(base-14)*(v/step-bottom)/(top-bottom);
+    geometry={left,right};
+    const text=(x,y,s,align="middle") => '<text fill="#b4c9df" font-size="11" x="'+x+'" y="'+y+'" text-anchor="'+align+'">'+s+'</text>';
+    let svg="";
+    for (let j=bottom;j<=top;j++) {
+      const t=y(j*step);
+      svg+='<path d="M'+left+' '+t+' H'+right+'" stroke="'+(j===0?"#7189a2":"#2b455f")+'"/>'+
+        text(left-9,t+4,Number((j*step*100).toFixed(1))+"%","end");
+    }
+    for (const d of (width<430 ? [1,48,96,144] : [1,24,48,72,96,120,144])) {
+      svg+=text(x(d-1),base+20,d===1 ? "第 1 日" : String(d));
+    }
+    const path=(a,color,dashed) => '<polyline fill="none" points="'+
+      a.map((v,i)=>x(i).toFixed(2)+","+y(v).toFixed(2)).join(" ")+'" stroke="'+color+
+      '" stroke-width="'+(dashed?2:2.6)+'" stroke-linejoin="round" '+(dashed?'stroke-dasharray="6 4"':'')+'/>';
+    if(rule!=="hold") svg+=path(second,gold,true);
+    svg+=path(first,green,false);
+    const i=Number(el("day").value)-1;
+    const dot=(a,c) => '<circle cx="'+x(i)+'" cy="'+y(a[i])+'" r="4.7" fill="'+c+'" stroke="#112842" stroke-width="2"/>';
+    svg+='<path d="M'+x(i)+' 9 V'+base+'" stroke="#bfdaee" stroke-dasharray="3 4" opacity=".8"/>';
+    if(rule!=="hold") svg+=dot(second,gold);
+    plot.innerHTML=svg+dot(first,green);
+    el("readout").innerHTML="<span>第 "+(i+1)+" 日</span><strong>"+labels[rule]+" "+pct(first[i])+"</strong>"+
+      (rule==="hold"?"":'<span class="bench">买入持有 '+pct(second[i])+'</span>')+
+      "<span>收盘价 "+money(bars[i].close)+"</span><span>资产 "+money(reports[rule].curve[i].value)+"</span>";
+    const title=mode==="gains" ? "累计收益" : "回撤";
+    el("chartTitle").textContent=title+"曲线";
+    el("legend").innerHTML="<span>"+labels[rule]+"</span>"+(rule==="hold"?"":"<span>买入持有 · 基准</span>");
+    plot.setAttribute("aria-label",scenes[el("scene").value]+"，"+labels[rule]+title+"，期末 "+pct(first.at(-1)));
+    press("gains",mode==="gains");
+    press("drawdown",mode==="drawdown");
+  }
+
+  function ledger() {
+    const trades=reports[rule].trades;
+    el("ledgerTitle").textContent=labels[rule]+" · 模拟成交明细";
+    const header=["决定日","成交日","操作","开盘价","模拟成交价","份额","手续费","滑点金额"];
+    const rows=trades.map(t=>[t.signal||"首日前",t.day,t.side==="buy"?"买入":"卖出",
+        bars[t.day-1].open.toFixed(2),t.price.toFixed(6),t.units.toFixed(6),t.fee.toFixed(4),t.slip.toFixed(4)]);
+    el("ledger").innerHTML=table(header,rows.length ? rows.map(r=>line(r)) :
+      ['<tr><td colspan="8">当前组合未触发模拟交易。</td></tr>']);
+    el("orders").scrollTop=0;
+    el("download").disabled=!rows.length;
+    exportRows=[["数据性质","单位","场景","规则","周期","手续费基点","滑点基点",...header],
+      ...rows.map(r=>["虚构示例","模拟币",scenes[el("scene").value],labels[rule],
+        rule==="hold"?"不适用":config.period,config.fee,config.slip,...r])];
+  }
+
+  function refresh() {
+    const period=Number(el("period").value), fee=Number(el("fee").value), slip=Number(el("slip").value);
+    config={period,fee,slip};
+    el("period").disabled=rule==="hold";
+    el("periodOut").textContent=rule==="hold" ? "不适用" : period+" 日";
+    el("feeOut").textContent=fee+" 基点";
+    el("slipOut").textContent=slip+" 基点";
+    for(const k of keys) press(k,k===rule);
+    el("explain").textContent={
+      mean:"满 "+period+" 日后，收盘价高于近 "+period+" 日均价则次日持有，否则空仓。",
+      cycle:"从首日起持有 "+period+" 日，再空仓 "+period+" 日，如此循环。",
+      hold:"首日开盘买入，直到期末。该规则不使用周期设置。"
+    }[rule];
+    bars=generate(el("scene").value);
+    reports={}; free={};
+    for(const k of keys) {
+      reports[k]=run(bars,{rule:k, ...config});
+      free[k]=run(bars,{rule:k,period,fee:0,slip:0});
+    }
+    const a=reports[rule], base=reports.hold, buys=a.trades.filter(t=>t.side==="buy").length;
+    el("metrics").innerHTML=metric("累计收益",pct(a.gain),"持有基准 "+pct(base.gain),trend(a.gain))+
+      metric("最大回撤",pct(a.maxDD),"持有基准 "+pct(base.maxDD),trend(a.maxDD))+
+      metric("模拟成交",a.trades.length+" 笔","买 "+buys+" 次 · 卖 "+(a.trades.length-buys)+" 次")+
+      metric("成本合计",money(a.cost),"手续费与滑点 · 模拟币");
+    const rows=keys.map(k=>{
+      const r=reports[k];
+      return line(['<button data-rule="'+k+'">'+labels[k]+'</button>',pct(free[k].gain),
+        pct(r.gain),pct(r.maxDD),r.trades.length,money(r.cost),money(r.curve.at(-1).value)],false,k===rule);
+    });
+    el("comparison").innerHTML=table(["规则","零成本收益","扣费后收益","最大回撤","成交笔数","成本合计","期末资产"],rows);
+    const gap=(free[rule].gain-a.gain)*100;
+    el("insight").textContent=labels[rule]+"在这段虚构行情中的零成本收益为 "+pct(free[rule].gain)+
+      "，扣费后为 "+pct(a.gain)+"，相差 "+Math.abs(gap).toFixed(2)+" 个百分点。期末差额包含成本对后续持有份额的影响。";
+    chart();
+    ledger();
+  }
+
+  function download() {
+    const csv=exportRows.map(row=>row.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+    const link=document.createElement("a");
+    link.href=URL.createObjectURL(new Blob(["\ufeff",csv,"\r\n"],{type:"text/csv;charset=utf-8"}));
+    link.download="simulated-"+el("scene").value+"-"+rule+".csv";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  }
+  function selectRule(k) { rule=k; refresh(); }
+  for(const k of keys) el(k).onclick=()=>selectRule(k);
+  for(const k of ["fee","slip","period"]) el(k).oninput=refresh;
+  for(const k of ["gains","drawdown"]) el(k).onclick=()=>{mode=k; chart();};
+  el("comparison").onclick=e=>{
+    const btn=e.target.closest("button[data-rule]");
+    if(btn) selectRule(btn.dataset.rule);
+  };
+  el("scene").onchange=refresh;
+  el("day").oninput=chart;
+  plot.onpointermove=plot.onpointerdown=e=>{
+    const offset=e.clientX-plot.getBoundingClientRect().left;
+    const index=Math.round((offset-geometry.left)/(geometry.right-geometry.left)*(bars.length-1));
+    const day=Math.max(1,Math.min(bars.length,index+1));
+    if(Number(el("day").value)!==day) {el("day").value=day; chart();}
+  };
+  el("download").onclick=download;
+  el("about").onclick=()=>el("help").showModal();
+  el("close").onclick=()=>el("help").close();
+  el("reset").onclick=()=>{
+    el("scene").value="wave";
+    el("period").value=12;
+    el("fee").value=6;
+    el("slip").value=4;
+    el("day").value=144;
+    mode="gains";
+    selectRule("mean");
+  };
+  refresh();
+  if (typeof ResizeObserver!=="undefined") new ResizeObserver(chart).observe(plot);
+  else window.addEventListener("resize",chart);
+})();
+
+</script>
+</body>
+</html>
